@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TONY楊老師的AI貼圖創意發動機</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@400;500;600;700;900&display=swap');
+      
+      body { 
+        font-family: 'Inter', sans-serif; 
+        background-color: #000000; 
+      }
+      .font-caveat { font-family: 'Caveat', cursive; }
+      .bg-grid-pattern { 
+        background-image: linear-gradient(rgba(255,255,255,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.07) 1px, transparent 1px); 
+        background-size: 20px 20px; 
+      }
+      
+      @keyframes fade-in-down {
+        0% { opacity: 0; transform: translateY(-20px) translateX(-50%); }
+        100% { opacity: 1; transform: translateY(0) translateX(-50%); }
+      }
+      .animate-fade-in-down { animation: fade-in-down 0.5s ease-out forwards; }
+      
+      .custom-checkbox:checked {
+        background-color: #FBBF24;
+        border-color: #FBBF24;
+      }
+      .custom-checkbox:checked::after {
+        opacity: 1;
+      }
+
+      /* 自訂動畫 */
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      .animate-spin {
+        animation: spin 1s linear infinite;
+      }
+      .hidden {
+        display: none;
+      }
+    </style>
+</head>
+<body class="bg-black text-gray-200 min-h-screen flex flex-col items-center p-4 pb-20">
+
+    <!-- 錯誤通知 -->
+    <div id="error-notification" class="hidden fixed top-5 left-1/2 z-50 w-full max-w-md p-4 bg-gray-900 border border-gray-700 text-gray-300 rounded-lg shadow-2xl items-center justify-between animate-fade-in-down" style="transform: translateX(-50%);">
+        <span id="error-message"></span>
+        <button id="dismiss-error-btn" class="p-1 rounded-full hover:bg-gray-800 transition-colors ml-4">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-500"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+    </div>
+
+    <!-- 相機 Modal -->
+    <div id="camera-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+         <div class="bg-gray-900 rounded-2xl p-6 border border-gray-700 shadow-2xl w-full max-w-2xl text-center relative">
+            <h3 class="text-2xl font-semibold mb-4 text-white">相機</h3>
+            <div class="aspect-square bg-black rounded-lg overflow-hidden relative mb-4 flex items-center justify-center">
+                <div id="camera-error-message" class="hidden p-4 text-red-400"></div>
+                <img id="captured-image-preview" src="" alt="拍攝預覽" class="hidden w-full h-full object-cover" />
+                <video id="video-element" autoplay playsinline class="w-full h-full object-cover transform -scale-x-100"></video>
+            </div>
+            <div id="camera-controls" class="flex justify-center gap-4">
+                <button id="capture-btn" class="w-20 h-20 rounded-full bg-white border-4 border-gray-600 focus:outline-none focus:ring-4 focus:ring-yellow-400 transition-all hover:border-yellow-400 disabled:opacity-50 disabled:cursor-not-allowed"></button>
+            </div>
+             <div id="capture-confirm-controls" class="hidden justify-center gap-4">
+                <button id="retake-btn" class="px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 bg-transparent border border-gray-600 text-gray-300 hover:bg-gray-800 hover:text-white">重拍</button>
+                <button id="confirm-capture-btn" class="px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 bg-yellow-400 text-black hover:bg-yellow-300">使用照片</button>
+            </div>
+            <button id="close-camera-btn" class="absolute top-4 right-4 p-2 rounded-full bg-gray-800/70 text-white hover:bg-gray-700 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+            </button>
+            <canvas id="canvas-element" class="hidden"></canvas>
+        </div>
+    </div>
+
+
+    <div class="w-full max-w-6xl mx-auto">
+        
+        <header class="text-center my-10 md:my-12">
+            <h1 class="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
+                TONY STUDIO<br />
+                <span class="text-yellow-400">AI貼圖創意發動機</span>
+            </h1>
+            <p class="mt-4 text-base sm:text-lg text-gray-500 max-w-2xl mx-auto">飛速產生創意貼圖系列，將您的照片變的與眾不同。</p>
+        </header>
+
+        <main>
+            <div class="bg-gray-900/50 backdrop-blur-sm p-4 sm:p-8 rounded-2xl shadow-2xl border border-gray-800 mb-16">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-10">
+
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-semibold mb-6 text-white">1. 上傳您的照片</h2>
+                        <div id="upload-area" class="w-full aspect-square border-4 border-dashed border-gray-700 rounded-xl flex items-center justify-center cursor-pointer hover:border-yellow-400 transition-colors bg-gray-800 overflow-hidden shadow-inner">
+                            <div id="upload-placeholder" class="flex flex-col items-center justify-center p-6 text-center text-gray-500">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-10 h-10"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" /></svg>
+                                <p class="mt-4 text-base sm:text-lg text-gray-300">點擊以上傳檔案</p>
+                                <p class="mt-4 text-sm">或</p>
+                                <button id="open-camera-btn-placeholder" class="mt-2 px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 bg-transparent border border-gray-600 text-gray-300 hover:bg-gray-800 hover:text-white">
+                                    <div class="flex items-center gap-2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.776 48.776 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" /></svg>
+                                        <span>使用相機</span>
+                                    </div>
+                                </button>
+                            </div>
+                            <div id="upload-loading" class="hidden flex-col items-center">
+                                <div class="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-yellow-400"></div>
+                                <p class="text-gray-400 mt-4">上傳中...</p>
+                            </div>
+                             <img id="upload-preview" src="" alt="上傳預覽" class="hidden w-full h-full object-cover" />
+                        </div>
+                        <div id="upload-controls" class="hidden flex-col sm:flex-row gap-4 mt-4 w-full">
+                            <button id="change-file-btn" class="flex-1 px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 bg-transparent border border-gray-600 text-gray-300 hover:bg-gray-800 hover:text-white">
+                                更換檔案
+                            </button>
+                             <button id="open-camera-btn-controls" class="flex-1 px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 bg-transparent border border-gray-600 text-gray-300 hover:bg-gray-800 hover:text-white">
+                                <div class="flex items-center justify-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.776 48.776 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" /></svg>
+                                    <span>使用相機</span>
+                                </div>
+                            </button>
+                        </div>
+                         <input type="file" id="file-input" accept="image/png, image/jpeg" class="hidden" />
+                    </div>
+
+                    <div>
+                         <h2 class="text-xl sm:text-2xl font-semibold mb-6 text-white">2. 一句話產生貼圖創意點子</h2>
+                         
+                         <div class="bg-gray-800/50 p-4 rounded-lg border border-gray-700 mb-6">
+                            <h3 class="font-semibold text-lg mb-2 text-yellow-300">✨ AI 貼圖創意產生器</h3>
+                            <p class="text-gray-400 text-sm mb-3">描述一個主題，或讓 AI 從您的照片找靈感！</p>
+                            
+                            <div class="mb-3">
+                                <button id="get-inspiration-btn" class="w-full px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed bg-transparent border border-gray-600 text-gray-300 hover:bg-gray-800 hover:text-white">
+                                    <div class="flex items-center justify-center gap-2">
+                                        <span id="inspiration-btn-loader" class="hidden animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-gray-300"></span>
+                                        <span id="inspiration-btn-text">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6 inline-block"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z" /></svg>
+                                            從圖片取得靈感
+                                        </span>
+                                    </div>
+                                </button>
+                                <div id="suggested-themes-container" class="flex flex-wrap gap-2 mt-3"></div>
+                            </div>
+
+                            <textarea 
+                                id="custom-idea-input"
+                                placeholder="例如：辦公室的大小事、生活小秘訣....."
+                                class="w-full bg-gray-900 border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-yellow-400 text-white text-sm"
+                                rows="2"
+                            ></textarea>
+                            <button id="generate-ideas-btn" class="w-full mt-3 px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed bg-yellow-400 text-black hover:bg-yellow-300">
+                                <div class="flex items-center justify-center gap-2">
+                                    <span id="ideas-btn-loader" class="hidden animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-black"></span>
+                                    <span id="ideas-btn-text">生成貼圖創意點子系列</span>
+                                </div>
+                            </button>
+                         </div>
+
+                          <div class="flex justify-between items-center mb-4">
+                            <p class="text-gray-400 text-sm"> 您可以選擇想要的創意點子(複選)。</p>
+                            <button id="back-to-default-btn" class="hidden text-xs text-yellow-400 hover:text-yellow-300">
+                                    ← 返回預設貼圖
+                            </button>
+                          </div>
+                          <div id="sticker-selection-container" class="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+                          </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8 pt-8 border-t border-gray-800">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-semibold mb-4 text-white">3. 選擇風格 (單選)</h2>
+                        <div id="style-selection-container" class="flex flex-wrap gap-2">
+                        </div>
+                    </div>
+
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-semibold mb-4 text-white">4. 選擇比例</h2>
+                        <div id="ratio-selection-container" class="flex flex-wrap gap-2">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-8 pt-8 border-t border-gray-800">
+                    <h2 class="text-xl sm:text-2xl font-semibold mb-4 text-white">5. 最後選項</h2>
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:space-x-6">
+                        <div class="flex items-center">
+                            <input type="checkbox" id="addTextCheck" checked class="custom-checkbox relative peer shrink-0 appearance-none w-5 h-5 border-2 border-gray-500 rounded-sm bg-gray-800 transition-colors after:absolute after:left-0 after:top-0 after:h-full after:w-full after:bg-no-repeat after:bg-center after:opacity-0 after:content-['✔'] after:text-black after:text-sm"/>
+                            <label for="addTextCheck" class="ml-3 text-gray-300 cursor-pointer">加上文字</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input type="checkbox" id="isDynamicCheck" checked class="custom-checkbox relative peer shrink-0 appearance-none w-5 h-5 border-2 border-gray-500 rounded-sm bg-gray-800 transition-colors after:absolute after:left-0 after:top-0 after:h-full after:w-full after:bg-no-repeat after:bg-center after:opacity-0 after:content-['✔'] after:text-black after:text-sm"/>
+                            <label for="isDynamicCheck" class="ml-3 text-gray-300 cursor-pointer">動態預覽</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input type="checkbox" id="autoRemoveBgCheck" checked class="custom-checkbox relative peer shrink-0 appearance-none w-5 h-5 border-2 border-gray-500 rounded-sm bg-gray-800 transition-colors after:absolute after:left-0 after:top-0 after:h-full after:w-full after:bg-no-repeat after:bg-center after:opacity-0 after:content-['✔'] after:text-black after:text-sm"/>
+                            <label for="autoRemoveBgCheck" class="ml-3 text-gray-300 cursor-pointer">自動去背</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-12 text-center">
+                    <button id="generate-btn" class="text-base sm:text-lg px-8 sm:px-12 py-3 sm:py-4 px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed bg-yellow-400 text-black hover:bg-yellow-300">
+                        <div id="generate-btn-content" class="flex items-center gap-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z" /></svg>
+                            一鍵生成
+                        </div>
+                        <div id="generate-btn-loading" class="hidden items-center gap-3">
+                            <div class="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-black"></div>
+                            <span id="progress-text">生成中... (0%)</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <div id="results-section" class="hidden">
+                <div class="mt-16">
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white mb-8 text-center">您生成的貼圖</h2>
+
+                    <div id="progress-bar-container" class="hidden w-full max-w-4xl mx-auto mb-8 text-center">
+                        <div class="bg-gray-800 rounded-full h-3 overflow-hidden shadow-md">
+                            <div id="progress-bar" class="bg-yellow-400 h-3 rounded-full" style="width: 0%; transition: width 0.5s;"></div>
+                        </div>
+                        <p class="text-gray-400 mt-4 text-sm">生成貼圖時請保持此視窗開啟。</p>
+                    </div>
+                     <div id="results-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 mt-8">
+                     </div>
+                </div>
+
+                <div id="results-controls" class="hidden text-center mt-16 mb-12 flex-col sm:flex-row items-center justify-center gap-4">
+                    <button id="start-over-btn" class="px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 bg-transparent border border-gray-600 text-gray-300 hover:bg-gray-800 hover:text-white">重新開始</button>
+                    <button id="download-zip-btn" class="px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed bg-yellow-400 text-black hover:bg-yellow-300">
+                        <div id="zip-btn-content" class="flex items-center gap-2">
+                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" /></svg>
+                            <span>打包下載</span>
+                        </div>
+                         <div id="zip-btn-loading" class="hidden items-center gap-2">
+                           <div class="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-black"></div>
+                           <span>打包中...</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </main>
+        
+        <footer class="text-center mt-16 mb-8 text-gray-500 text-sm space-y-2">
+            <p>作者：TONY YANG 楊文澤 老師</p>
+            <p>溫馨提醒：發揮您的創意，與AI一起創作屬於您自己個性化貼圖，歡迎來到TONY老師的AI魔法世界!</p>
+        </footer>
+    </div>
+
+
+<script type="module">
+    // --- 狀態管理 ---
+    let state = {
+        uploadedImage: null,
+        generatedImages: [],
+        isLoading: false,
+        isUploading: false,
+        isCameraOpen: false,
+        selectedStickers: [],
+        addText: true,
+        isDynamic: true,
+        autoRemoveBackground: true,
+        isZipping: false,
+        selectedStyle: 'Q版卡通',
+        selectedRatio: '1:1',
+        customIdeaInput: '',
+        customStickerPack: [],
+        isGeneratingIdeas: false,
+        suggestedThemes: [],
+        isSuggestingThemes: false,
+        error: null,
+    };
+
+    // --- 常數和設定 ---
+    const styleMap = {
+        'Q版卡通': 'Chibi cartoon style', '手繪插畫': 'Hand-drawn illustration style', '漫畫風': 'Manga style',
+        '水彩風': 'Watercolor style', '油畫風': 'Oil painting style', '3D皮克斯風': '3D Pixar style',
+        '極簡扁平': 'Minimalist flat design style', '日系療癒風': 'Japanese healing (Iyashikei) style',
+        '美式漫畫風': 'American comic book style', '真實寫真風': 'Photorealistic style', '塗鴉潮流風': 'Graffiti street art style',
+        '毛線玩偶風': 'Yarn doll knit style', '吉卜力風': 'Ghibli studio anime style', '3D泡泡馬特風': '3D Pop Mart style',
+        'JOJO Style': "JoJo's Bizarre Adventure manga style", '鉛筆素描': 'Pencil sketch style', '水墨畫風': 'Chinese ink wash painting style',
+        '黏土畫': 'Claymation style', '穆夏風': 'Alphonse Mucha Art Nouveau style', '梵谷風': 'Vincent van Gogh style', '畢卡索風': 'Picasso cubism style'
+    };
+    const ratios = ['16:9', '3:2', '4:3', '1:1', '9:16', '2:3', '3:4'];
+    const defaultStickerPack = {
+        name: 'AI 貼圖包',
+        description: '從您的照片生成有趣的聊天貼圖。',
+        icon: '😜',
+        prompts: [
+            { id: '開心', base: 'a happy, joyful, smiling expression, maybe with stars in the eyes', memeText: 'YAY!' },
+            { id: '傷心', base: 'a sad expression, with cartoonishly large tears streaming down the face', memeText: 'SO SAD' },
+            { id: '大笑', base: 'laughing out loud hysterically, eyes squeezed shut', memeText: 'LOL' },
+            { id: '生氣', base: 'an angry, fuming expression with red cheeks and steam coming out of the ears', memeText: 'GRRR' },
+            { id: '愛心', base: 'an adoring expression with large heart-shaped eyes', memeText: 'UWU' },
+            { id: 'OK', base: 'giving a cheerful thumbs-up sign', memeText: 'OK!' },
+            { id: '問號', base: 'a confused expression with question marks floating around the head', memeText: '???' },
+            { id: '想睡', base: 'a very sleepy, yawning expression with a snot bubble', memeText: 'Zzz...' },
+            { id: '驚訝', base: 'a shocked, surprised expression with wide eyes and open mouth, like "wow"', memeText: 'WOW!' },
+            { id: '思考', base: 'a thoughtful expression with a finger on the chin, looking upwards', memeText: 'Hmm...' },
+            { id: '難過', base: 'a crying expression with a quivering lip, feeling wronged', memeText: 'SNIFF...' },
+            { id: '拜託', base: 'a pleading expression with big, shimmering "puppy dog" eyes', memeText: 'Pls?' },
+        ]
+    };
+
+    // --- DOM 元素選擇器 ---
+    const DOMElements = {
+        uploadArea: document.getElementById('upload-area'),
+        uploadPlaceholder: document.getElementById('upload-placeholder'),
+        uploadLoading: document.getElementById('upload-loading'),
+        uploadPreview: document.getElementById('upload-preview'),
+        uploadControls: document.getElementById('upload-controls'),
+        fileInput: document.getElementById('file-input'),
+        changeFileBtn: document.getElementById('change-file-btn'),
+        openCameraBtnPlaceholder: document.getElementById('open-camera-btn-placeholder'),
+        openCameraBtnControls: document.getElementById('open-camera-btn-controls'),
+        generateBtn: document.getElementById('generate-btn'),
+        generateBtnContent: document.getElementById('generate-btn-content'),
+        generateBtnLoading: document.getElementById('generate-btn-loading'),
+        progressText: document.getElementById('progress-text'),
+        resultsSection: document.getElementById('results-section'),
+        resultsGrid: document.getElementById('results-grid'),
+        progressBarContainer: document.getElementById('progress-bar-container'),
+        progressBar: document.getElementById('progress-bar'),
+        resultsControls: document.getElementById('results-controls'),
+        startOverBtn: document.getElementById('start-over-btn'),
+        downloadZipBtn: document.getElementById('download-zip-btn'),
+        zipBtnContent: document.getElementById('zip-btn-content'),
+        zipBtnLoading: document.getElementById('zip-btn-loading'),
+        errorNotification: document.getElementById('error-notification'),
+        errorMessage: document.getElementById('error-message'),
+        dismissErrorBtn: document.getElementById('dismiss-error-btn'),
+        stickerSelectionContainer: document.getElementById('sticker-selection-container'),
+        styleSelectionContainer: document.getElementById('style-selection-container'),
+        ratioSelectionContainer: document.getElementById('ratio-selection-container'),
+        addTextCheck: document.getElementById('addTextCheck'),
+        isDynamicCheck: document.getElementById('isDynamicCheck'),
+        autoRemoveBgCheck: document.getElementById('autoRemoveBgCheck'),
+        customIdeaInput: document.getElementById('custom-idea-input'),
+        generateIdeasBtn: document.getElementById('generate-ideas-btn'),
+        ideasBtnLoader: document.getElementById('ideas-btn-loader'),
+        ideasBtnText: document.getElementById('ideas-btn-text'),
+        getInspirationBtn: document.getElementById('get-inspiration-btn'),
+        inspirationBtnLoader: document.getElementById('inspiration-btn-loader'),
+        inspirationBtnText: document.getElementById('inspiration-btn-text'),
+        suggestedThemesContainer: document.getElementById('suggested-themes-container'),
+        backToDefaultBtn: document.getElementById('back-to-default-btn'),
+
+        // Camera Modal elements
+        cameraModal: document.getElementById('camera-modal'),
+        videoElement: document.getElementById('video-element'),
+        canvasElement: document.getElementById('canvas-element'),
+        cameraErrorMessage: document.getElementById('camera-error-message'),
+        capturedImagePreview: document.getElementById('captured-image-preview'),
+        cameraControls: document.getElementById('camera-controls'),
+        captureBtn: document.getElementById('capture-btn'),
+        captureConfirmControls: document.getElementById('capture-confirm-controls'),
+        retakeBtn: document.getElementById('retake-btn'),
+        confirmCaptureBtn: document.getElementById('confirm-capture-btn'),
+        closeCameraBtn: document.getElementById('close-camera-btn'),
+    };
+
+    // --- 輔助函式 ---
+    const toBase64 = file => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = error => reject(error);
+    });
+
+    const fetchWithRetry = (url, options, retries = 5, backoff = 1000) => {
+        return new Promise((resolve, reject) => {
+            const attempt = async (retryCount, delay) => {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({}));
+                        console.error('API 錯誤:', errorData);
+                        if (response.status === 429 && retryCount > 0) {
+                            console.log(`請求頻率過高。將在 ${delay / 1000} 秒後重試...`);
+                            setTimeout(() => attempt(retryCount - 1, delay * 2), delay);
+                        } else if (response.status === 401) {
+                            reject(new Error(`API 請求失敗，狀態碼 401：未授權。請確認您的 API 金鑰是否有效。`));
+                        } else {
+                            reject(new Error(`API 請求失敗，狀態碼 ${response.status}: ${errorData.error?.message || '未知錯誤'}`));
+                        }
+                    } else {
+                        resolve(response.json());
+                    }
+                } catch (error) {
+                    if (retryCount > 0) {
+                        console.log(`請求失敗。將在 ${delay / 1000} 秒後重試...`, error);
+                        setTimeout(() => attempt(retryCount - 1, delay * 2), delay);
+                    } else {
+                        reject(error);
+                    }
+                }
+            };
+            attempt(retries, backoff);
+        });
+    };
+
+    const generateImageWithRetry = async (payload, totalAttempts = 3) => {
+        let lastError;
+        for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+            try {
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const candidate = result?.candidates?.[0];
+                const base64Data = candidate?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+                if (base64Data) return `data:image/png;base64,${base64Data}`;
+                
+                console.error(`第 ${attempt}/${totalAttempts} 次嘗試: API 未返回圖片資料。正在記錄完整的 API 回應...`, JSON.stringify(result, null, 2));
+                const finishReason = candidate?.finishReason;
+                const safetyRatings = candidate?.safetyRatings;
+                let errorMessage = "API 未返回圖片資料。";
+                if (finishReason) errorMessage += ` 完成原因: ${finishReason}.`;
+                if (safetyRatings) errorMessage += ` 安全性評級: ${JSON.stringify(safetyRatings)}.`;
+                lastError = new Error(errorMessage);
+                console.warn(lastError.message);
+            } catch (error) {
+                lastError = error;
+                console.error(`第 ${attempt}/${totalAttempts} 次嘗試失敗:`, error);
+            }
+            if (attempt < totalAttempts) {
+                const delay = 2500 * Math.pow(2, attempt - 1);
+                console.log(`等待 ${delay / 1000} 秒後進行下一次嘗試...`);
+                await new Promise(res => setTimeout(res, delay));
+            }
+        }
+        throw new Error(`圖片生成在 ${totalAttempts} 次嘗試後失敗。最後錯誤: ${lastError?.message || '未知錯誤'}`);
+    };
+
+    const removeBackground = (imageUrl) => {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const data = imageData.data;
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i], g = data[i + 1], b = data[i + 2];
+                    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+                    const delta = max - min;
+                    let hue = 0;
+                    if (delta !== 0) {
+                        if (max === g) hue = 60 * ((b - r) / delta + 2);
+                        else if (max === r) hue = 60 * ((g - b) / delta + 4);
+                        else hue = 60 * ((r - g) / delta);
+                    }
+                    if (hue < 0) hue += 360;
+                    const saturation = max === 0 ? 0 : delta / max;
+                    const value = max / 255;
+                    const isGreenHue = (hue >= 60 && hue <= 180);
+                    const isHighSaturation = saturation > 0.3;
+                    const isBright = value > 0.4;
+                    const isGreenDominant = (g > r + 30 && g > b + 30);
+                    const pixelIndex = i / 4, x = pixelIndex % canvas.width, y = Math.floor(pixelIndex / canvas.width);
+                    const isEdgePixel = (x < 15 || x > canvas.width - 15 || y < 15 || y > canvas.height - 15);
+                    const isBackground = (isGreenHue && isHighSaturation && isBright) || (isEdgePixel && isGreenDominant && g > 100) || (g > 200 && r < 50 && b < 50) || (Math.abs(r - 0) < 20 && Math.abs(g - 255) < 20 && Math.abs(b - 0) < 20);
+                    if (isBackground) data[i + 3] = 0;
+                }
+                ctx.putImageData(imageData, 0, 0);
+                resolve(canvas.toDataURL('image/png'));
+            };
+            img.onerror = () => reject(new Error('圖片載入失敗'));
+            img.src = imageUrl;
+        });
+    };
+
+    const getModelInstruction = (prompt, addText, style, ratio) => {
+        const englishStyle = styleMap[style] || 'Chibi cartoon style';
+        let instruction = `Your primary and most crucial task is to use the person from the reference photo as the main character. You MUST preserve their exact facial features, likeness, hairstyle, and perceived gender. The goal is to make a sticker *of this specific person*. Do NOT create a new character.
+Transform THIS person into a cute, expressive chat sticker, applying the following style and action:
+- **Style:** ${englishStyle}
+- **Action:** "${prompt.base}"
+- **Aspect Ratio:** ${ratio}
+
+The sticker MUST have a thick, clean white outline and a subtle drop shadow to make it pop.
+The sticker MUST have a solid, bright lime green background (RGB: 0, 255, 0) - this is crucial for background removal.
+The final image should be a high-quality PNG.`;
+        if (addText && prompt.memeText) {
+            instruction += `\nAdditionally, incorporate the text "${prompt.memeText}" into the sticker design in a fun, stylized, and readable English font that matches the emotion. The text should be easily visible.`;
+        }
+        return instruction;
+    };
+    
+    // --- 渲染函式 ---
+    function render() {
+        // 更新上傳區域
+        DOMElements.uploadLoading.classList.toggle('hidden', !state.isUploading);
+        DOMElements.uploadPlaceholder.classList.toggle('hidden', !!state.uploadedImage || state.isUploading);
+        DOMElements.uploadPreview.classList.toggle('hidden', !state.uploadedImage || state.isUploading);
+        if (state.uploadedImage) DOMElements.uploadPreview.src = state.uploadedImage;
+        DOMElements.uploadControls.classList.toggle('hidden', !state.uploadedImage || state.isUploading);
+
+        // 更新按鈕狀態
+        DOMElements.generateBtn.disabled = !state.uploadedImage || state.isLoading || state.isUploading;
+        DOMElements.getInspirationBtn.disabled = !state.uploadedImage || state.isSuggestingThemes;
+        DOMElements.generateIdeasBtn.disabled = state.isGeneratingIdeas;
+
+        // 更新生成按鈕的文字和載入狀態
+        DOMElements.generateBtnContent.classList.toggle('hidden', state.isLoading);
+        DOMElements.generateBtnLoading.classList.toggle('hidden', !state.isLoading);
+        if (state.isLoading) {
+            const progress = state.generatedImages.length > 0 ? (state.generatedImages.filter(img => img.status !== 'pending').length / state.generatedImages.length) * 100 : 0;
+            DOMElements.progressText.textContent = `生成中... (${Math.round(progress)}%)`;
+        }
+        
+        // 更新進度條
+        DOMElements.progressBarContainer.classList.toggle('hidden', !state.isLoading);
+        if(state.isLoading) {
+             const progress = state.generatedImages.length > 0 ? (state.generatedImages.filter(img => img.status !== 'pending').length / state.generatedImages.length) * 100 : 0;
+             DOMElements.progressBar.style.width = `${progress}%`;
+        }
+
+        // 渲染結果
+        DOMElements.resultsSection.classList.toggle('hidden', !state.isLoading && state.generatedImages.length === 0);
+        DOMElements.resultsControls.classList.toggle('hidden', state.isLoading || state.generatedImages.length === 0);
+        DOMElements.resultsGrid.innerHTML = '';
+        state.generatedImages.forEach((img, index) => {
+            let cardHtml = '';
+            const emotion = img.id;
+            switch (img.status) {
+                case 'success':
+                    cardHtml = `
+                        <div class="relative group p-4 bg-gray-900/50 rounded-xl shadow-lg transition-all duration-300 hover:shadow-2xl border border-gray-800" style="transform: ${state.isDynamic ? `rotate(${Math.random() * 6 - 3}deg)` : 'none'}; transition: transform 0.3s;" onmouseover="this.style.transform='translateY(-8px) rotate(${Math.random() * 6 - 3}deg)'" onmouseout="this.style.transform='none'">
+                            <div class="aspect-square bg-grid-pattern flex items-center justify-center rounded-lg relative">
+                                <img src="${img.imageUrl}" alt="貼圖表情 ${emotion}" class="w-full h-full object-contain" />
+                                ${img.isProcessed ? `<div class="absolute top-2 left-2 bg-green-500 text-white text-xs px-2 py-1 rounded-full font-semibold">透明背景</div>` : ''}
+                            </div>
+                            <p class="text-center mt-3 text-lg font-semibold text-gray-300 px-3">${emotion}</p>
+                            <div class="absolute top-3 right-3 z-10 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
+                                <button data-regenerate-index="${index}" class="p-2 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors backdrop-blur-sm shadow-lg" aria-label="重新生成貼圖">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 16.023A7.5 7.5 0 1 0 8.25 8.25V6.75a.75.75 0 0 1 1.5 0v3.75a.75.75 0 0 1-.75.75H5.25a.75.75 0 0 1 0-1.5h2.37a5.98 5.98 0 0 1 8.403 8.403Z" /></svg>
+                                </button>
+                                <button data-download-url="${img.imageUrl}" data-download-emotion="${emotion}" data-download-processed="${img.isProcessed}" class="p-2 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors backdrop-blur-sm shadow-lg" aria-label="下載貼圖">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
+                                </button>
+                            </div>
+                        </div>`;
+                    break;
+                case 'failed':
+                    cardHtml = `
+                        <div class="p-4 bg-gray-900 rounded-xl shadow-md border border-red-500/30">
+                            <div class="aspect-square bg-grid-pattern rounded-lg flex flex-col items-center justify-center text-center p-4 border-2 border-dashed border-red-500/50">
+                                 <p class="text-red-400 font-medium mb-4">生成失敗</p>
+                                 <button data-regenerate-index="${index}" class="px-6 py-2 rounded-md font-semibold tracking-wider uppercase transition-all duration-300 bg-yellow-400 text-black hover:bg-yellow-300">重試</button>
+                            </div>
+                            <p class="text-center mt-3 text-lg font-semibold text-gray-300 px-3">${emotion}</p>
+                        </div>`;
+                    break;
+                case 'pending':
+                default:
+                    cardHtml = `
+                        <div class="p-4 bg-gray-900 rounded-xl shadow-md">
+                            <div class="aspect-square bg-grid-pattern rounded-lg relative flex items-center justify-center">
+                                 <div class="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-yellow-400"></div>
+                            </div>
+                            <div class="mt-3 flex justify-center">
+                                <div class="animate-pulse bg-gray-800 h-5 w-1/2 rounded-md"></div>
+                            </div>
+                        </div>`;
+                    break;
+            }
+            DOMElements.resultsGrid.innerHTML += cardHtml;
+        });
+
+        // 錯誤通知
+        DOMElements.errorNotification.classList.toggle('hidden', !state.error);
+        DOMElements.errorNotification.classList.toggle('flex', !!state.error);
+        DOMElements.errorMessage.textContent = state.error;
+    }
+
+    function renderStickerSelection() {
+        const container = DOMElements.stickerSelectionContainer;
+        container.innerHTML = '';
+        const activeStickerPack = state.customStickerPack.length > 0 ? state.customStickerPack : defaultStickerPack.prompts;
+        activeStickerPack.forEach(prompt => {
+            const isSelected = state.selectedStickers.includes(prompt.id);
+            const label = document.createElement('label');
+            label.className = `cursor-pointer p-2 sm:p-3 rounded-lg border-2 text-center transition-colors duration-200 ${isSelected ? 'bg-yellow-400/20 border-yellow-400 text-white' : 'bg-gray-800 border-gray-700 hover:border-gray-600 text-gray-300'}`;
+            label.innerHTML = `
+                <input type="checkbox" data-sticker-id="${prompt.id}" ${isSelected ? 'checked' : ''} class="hidden" />
+                <span class="font-semibold text-sm">${prompt.id}</span>
+            `;
+            container.appendChild(label);
+        });
+        DOMElements.backToDefaultBtn.classList.toggle('hidden', state.customStickerPack.length === 0);
+    }
+    
+    function renderSuggestedThemes() {
+        const container = DOMElements.suggestedThemesContainer;
+        container.innerHTML = '';
+        state.suggestedThemes.forEach(theme => {
+            const button = document.createElement('button');
+            button.className = "px-3 py-1 bg-gray-700 text-sm rounded-full hover:bg-gray-600";
+            button.textContent = theme;
+            button.onclick = () => {
+                state.customIdeaInput = theme;
+                DOMElements.customIdeaInput.value = theme;
+                handleGenerateIdeas();
+            };
+            container.appendChild(button);
+        });
+    }
+
+    // --- 事件處理函式 ---
+
+    function showError(message) {
+        state.error = message;
+        render();
+        setTimeout(() => {
+            state.error = null;
+            render();
+        }, 5000);
+    }
+
+    async function handleImageUpload(event) {
+        const file = event.target.files[0];
+        if (file) {
+            state.isUploading = true;
+            state.error = null;
+            render();
+            try {
+                const base64Image = await toBase64(file);
+                state.uploadedImage = base64Image;
+                state.generatedImages = [];
+                state.suggestedThemes = [];
+                renderSuggestedThemes();
+            } catch (err) {
+                console.error("圖片上傳時發生錯誤:", err);
+                showError("該圖片無法處理。請嘗試其他檔案。");
+            } finally {
+                state.isUploading = false;
+                render();
+            }
+        }
+    }
+    
+    function handleCaptureConfirm(imageDataUrl) {
+        state.uploadedImage = imageDataUrl;
+        state.generatedImages = [];
+        state.error = null;
+        state.suggestedThemes = [];
+        renderSuggestedThemes();
+        render();
+    };
+
+    async function handleGenerateClick() {
+        if (!state.uploadedImage) return showError("請先上傳一張照片！");
+        if (state.selectedStickers.length === 0) return showError("請至少選擇一個貼圖來生成！");
+
+        state.isLoading = true;
+        state.error = null;
+        state.generatedImages = [];
+        render();
+        
+        setTimeout(() => {
+            DOMElements.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 100);
+
+        const imageWithoutPrefix = state.uploadedImage.split(',')[1];
+        const activeStickerPack = state.customStickerPack.length > 0 ? state.customStickerPack : defaultStickerPack.prompts;
+        const promptsForGeneration = activeStickerPack.filter(p => state.selectedStickers.includes(p.id));
+
+        state.generatedImages = promptsForGeneration.map(p => ({
+            id: p.id,
+            memeText: p.memeText,
+            status: 'pending',
+            imageUrl: null,
+            isProcessed: false,
+        }));
+        render();
+
+        for (let i = 0; i < promptsForGeneration.length; i++) {
+            const p = promptsForGeneration[i];
+            try {
+                const modelInstruction = getModelInstruction(p, state.addText, state.selectedStyle, state.selectedRatio);
+                const payload = {
+                    contents: [{ parts: [{ text: modelInstruction }, { inlineData: { mimeType: "image/png", data: imageWithoutPrefix } }] }],
+                };
+                const imageUrl = await generateImageWithRetry(payload);
+                let finalImageUrl = imageUrl;
+                let isProcessed = false;
+                if (state.autoRemoveBackground) {
+                    try {
+                        finalImageUrl = await removeBackground(imageUrl);
+                        isProcessed = true;
+                    } catch (bgErr) {
+                        console.error(`自動去背失敗 for ${p.id}:`, bgErr);
+                    }
+                }
+                state.generatedImages[i] = { ...state.generatedImages[i], status: 'success', imageUrl: finalImageUrl, isProcessed };
+            } catch (err) {
+                console.error(`為 ${p.id} 生成圖片在所有重試後失敗:`, err);
+                state.generatedImages[i] = { ...state.generatedImages[i], status: 'failed' };
+            }
+            render(); // 每完成一個就更新畫面
+        }
+
+        state.isLoading = false;
+        render();
+    }
+    
+    async function regenerateImageAtIndex(imageIndex) {
+        const imageToRegenerate = state.generatedImages[imageIndex];
+        if (!imageToRegenerate) return;
+
+        state.generatedImages[imageIndex].status = 'pending';
+        render();
+        state.error = null;
+        
+        const activeStickerPack = state.customStickerPack.length > 0 ? state.customStickerPack : defaultStickerPack.prompts;
+        const originalPrompts = activeStickerPack.filter(p => state.generatedImages.map(gi => gi.id).includes(p.id));
+        const prompt = originalPrompts[imageIndex];
+
+        if (!prompt) {
+            showError("找不到要重新生成的提示。");
+            state.generatedImages[imageIndex].status = 'failed';
+            render();
+            return;
+        }
+
+        try {
+            const imageWithoutPrefix = state.uploadedImage.split(',')[1];
+            const modelInstruction = getModelInstruction(prompt, state.addText, state.selectedStyle, state.selectedRatio);
+            const payload = {
+                contents: [{ parts: [{ text: modelInstruction }, { inlineData: { mimeType: "image/png", data: imageWithoutPrefix } }] }],
+            };
+            const imageUrl = await generateImageWithRetry(payload);
+            let finalImageUrl = imageUrl;
+            let isProcessed = false;
+            if (state.autoRemoveBackground) {
+                try {
+                    finalImageUrl = await removeBackground(imageUrl);
+                    isProcessed = true;
+                } catch (bgErr) {
+                    console.error(`重新生成時去背失敗 for ${prompt.id}:`, bgErr);
+                }
+            }
+            state.generatedImages[imageIndex] = { ...state.generatedImages[imageIndex], status: 'success', imageUrl: finalImageUrl, isProcessed };
+        } catch (err) {
+            console.error(`為 ${prompt.id} 重新生成失敗:`, err);
+            showError(`哎呀！為 "${prompt.id}" 重新生成失敗。請再試一次。`);
+            state.generatedImages[imageIndex] = { ...state.generatedImages[imageIndex], status: 'failed' };
+        }
+        render();
+    };
+
+    function triggerDownload(href, fileName) {
+        const link = document.createElement('a');
+        link.href = href;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+    
+    function handleDownloadRequest(imageUrl, emotion, isProcessed) {
+        const suffix = isProcessed ? '-transparent' : '';
+        const fileName = `sticker-${emotion.toLowerCase().replace(/\s+/g, '-')}${suffix}.png`;
+        triggerDownload(imageUrl, fileName);
+    };
+
+    async function handleDownloadAllAsZip() {
+        if (state.isZipping || typeof window.JSZip === 'undefined') {
+            if (typeof window.JSZip === 'undefined') showError("壓縮程式庫尚未載入，請稍後再試。");
+            return;
+        }
+        
+        state.isZipping = true;
+        DOMElements.zipBtnContent.classList.add('hidden');
+        DOMElements.zipBtnLoading.classList.remove('hidden');
+        DOMElements.zipBtnLoading.classList.add('flex');
+        state.error = null;
+        
+        try {
+            const zip = new window.JSZip();
+            const imagesToPack = state.generatedImages.filter(img => img.status === 'success');
+            if (imagesToPack.length === 0) return showError("沒有可以打包的貼圖。");
+
+            const imagePromises = imagesToPack.map(async (img) => {
+                const response = await fetch(img.imageUrl);
+                const blob = await response.blob();
+                const suffix = img.isProcessed ? '-transparent' : '';
+                const fileName = `sticker-${img.id.toLowerCase().replace(/\s+/g, '-')}${suffix}.png`;
+                zip.file(fileName, blob);
+            });
+            await Promise.all(imagePromises);
+
+            const content = await zip.generateAsync({ type: "blob" });
+            const downloadName = imagesToPack.some(img => img.isProcessed) ? "ai-sticker-pack-transparent.zip" : "ai-sticker-pack.zip";
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(content);
+            link.download = downloadName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(link.href);
+        } catch (err) {
+            console.error("建立壓縮檔時發生錯誤:", err);
+            showError("建立壓縮檔失敗，請再試一次。");
+        } finally {
+            state.isZipping = false;
+            DOMElements.zipBtnContent.classList.remove('hidden');
+            DOMElements.zipBtnLoading.classList.add('hidden');
+            DOMElements.zipBtnLoading.classList.remove('flex');
+        }
+    };
+    
+    function handleStartOver() {
+        state = { ...state, uploadedImage: null, generatedImages: [], customStickerPack: [], customIdeaInput: '', suggestedThemes: [] };
+        DOMElements.customIdeaInput.value = '';
+        state.selectedStickers = defaultStickerPack.prompts.map(p => p.id);
+        render();
+        renderStickerSelection();
+        renderSuggestedThemes();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    async function handleGenerateIdeas() {
+        const customIdeaInput = DOMElements.customIdeaInput.value.trim();
+        if (!customIdeaInput) return showError("請輸入您的貼圖點子描述！");
+        
+        state.isGeneratingIdeas = true;
+        DOMElements.ideasBtnLoader.classList.remove('hidden');
+        DOMElements.ideasBtnText.textContent = '產生中...';
+        state.error = null;
+        state.customStickerPack = [];
+        state.suggestedThemes = [];
+        renderSuggestedThemes();
+
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+        const systemPrompt = `You are a creative assistant that generates fun and expressive chat sticker ideas. Based on the user's description, provide a list of 6 to 8 sticker ideas. Each idea MUST include:
+1.  A short, descriptive \`id\` in Traditional Chinese (e.g., '喝咖啡', '打電動'). This will be the user-facing name.
+2.  A detailed \`base\` prompt in English for an image generation model (e.g., 'happily sipping a large mug of coffee, looking energized').
+3.  A short, catchy, English \`memeText\` (e.g., 'COFFEE!', 'GAME ON').
+Your response MUST be a valid JSON array of objects, following this exact schema. Do not include any other text or markdown formatting.`;
+        const payload = {
+            contents: [{ parts: [{ text: customIdeaInput }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: { responseMimeType: "application/json", responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { "id": { "type": "STRING" }, "base": { "type": "STRING" }, "memeText": { "type": "STRING" } }, required: ["id", "base", "memeText"] } } }
+        };
+
+        try {
+            const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (!response.ok) throw new Error(`API request failed with status ${response.status}`);
+            const result = await response.json();
+            const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (jsonText) {
+                const ideas = JSON.parse(jsonText);
+                state.customStickerPack = ideas;
+                state.selectedStickers = ideas.map(idea => idea.id);
+                renderStickerSelection();
+            } else {
+                throw new Error("API did not return valid JSON content.");
+            }
+        } catch (err) {
+            console.error("生成貼圖點子失敗:", err);
+            showError("無法產生貼圖點子，請稍後再試。");
+        } finally {
+            state.isGeneratingIdeas = false;
+            DOMElements.ideasBtnLoader.classList.add('hidden');
+            DOMElements.ideasBtnText.textContent = '生成貼圖創意點子系列';
+        }
+    };
+    
+    async function handleGetInspirationFromImage() {
+        if (!state.uploadedImage) return showError("請先上傳一張照片才能取得靈感！");
+        
+        state.isSuggestingThemes = true;
+        DOMElements.inspirationBtnLoader.classList.remove('hidden');
+        DOMElements.inspirationBtnText.textContent = '分析中...';
+        state.error = null;
+        state.suggestedThemes = [];
+        renderSuggestedThemes();
+
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+        const imageWithoutPrefix = state.uploadedImage.split(',')[1];
+        const textPrompt = `Analyze the person, their expression, clothing, and any notable objects or background in this image. Suggest 3 creative, short, and fun themes for a sticker pack based on what you see. For example, if you see a cat, suggest '貓奴日常'. If you see someone in a suit, suggest '辦公室風雲'. Return your answer as a simple JSON array of strings, like \`["主題一", "主題二", "主題三"]\`. Only return the JSON array.`;
+        const payload = {
+            contents: [{ parts: [{ text: textPrompt }, { inlineData: { mimeType: "image/png", data: imageWithoutPrefix } }] }],
+            generationConfig: { responseMimeType: "application/json", responseSchema: { type: "ARRAY", items: { type: "STRING" } } }
+        };
+
+        try {
+            const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (!response.ok) throw new Error(`API request failed with status ${response.status}`);
+            const result = await response.json();
+            const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (jsonText) {
+                state.suggestedThemes = JSON.parse(jsonText);
+                renderSuggestedThemes();
+            } else {
+                throw new Error("API did not return valid theme suggestions.");
+            }
+        } catch(err) {
+            console.error("從圖片取得建議失敗:", err);
+            showError("無法從圖片取得建議，請稍後再試。");
+        } finally {
+            state.isSuggestingThemes = false;
+            DOMElements.inspirationBtnLoader.classList.add('hidden');
+            DOMElements.inspirationBtnText.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6 inline-block"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z" /></svg> 從圖片取得靈感`;
+        }
+    };
+    
+    // --- 相機邏輯 ---
+    let stream = null;
+    let capturedImage = null;
+
+    function openCamera() {
+        DOMElements.cameraModal.classList.remove('hidden');
+        startCamera();
+    }
+    
+    function closeCamera() {
+        DOMElements.cameraModal.classList.add('hidden');
+        stopCamera();
+        capturedImage = null;
+        DOMElements.capturedImagePreview.classList.add('hidden');
+        DOMElements.videoElement.classList.remove('hidden');
+        DOMElements.cameraControls.classList.remove('hidden');
+        DOMElements.captureConfirmControls.classList.add('hidden');
+    }
+
+    async function startCamera() {
+        try {
+            stopCamera();
+            DOMElements.cameraErrorMessage.classList.add('hidden');
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 1024 }, height: { ideal: 1024 }, facingMode: 'user' }
+            });
+            DOMElements.videoElement.srcObject = stream;
+        } catch (err) {
+            console.error("存取相機時發生錯誤:", err);
+            DOMElements.cameraErrorMessage.textContent = "相機存取被拒絕。請在您的瀏覽器設定中允許相機存取。";
+            DOMElements.cameraErrorMessage.classList.remove('hidden');
+        }
+    }
+
+    function stopCamera() {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+        if (DOMElements.videoElement.srcObject) {
+            DOMElements.videoElement.srcObject = null;
+        }
+    }
+    
+    function handleCapture() {
+        const video = DOMElements.videoElement;
+        const canvas = DOMElements.canvasElement;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        context.scale(-1, 1);
+        context.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+        capturedImage = canvas.toDataURL('image/png');
+        
+        DOMElements.capturedImagePreview.src = capturedImage;
+        DOMElements.capturedImagePreview.classList.remove('hidden');
+        DOMElements.videoElement.classList.add('hidden');
+        DOMElements.cameraControls.classList.add('hidden');
+        DOMElements.captureConfirmControls.classList.remove('hidden');
+        DOMElements.captureConfirmControls.classList.add('flex');
+    }
+
+    // --- 初始化 ---
+    function init() {
+        // 初始渲染
+        render();
+        
+        // 渲染選項
+        Object.keys(styleMap).forEach(style => {
+            const button = document.createElement('button');
+            button.className = `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${state.selectedStyle === style ? 'bg-yellow-400 text-black' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`;
+            button.textContent = style;
+            button.onclick = () => {
+                state.selectedStyle = style;
+                // 重新渲染樣式按鈕
+                Array.from(DOMElements.styleSelectionContainer.children).forEach(child => {
+                    child.className = `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${state.selectedStyle === child.textContent ? 'bg-yellow-400 text-black' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`;
+                });
+            };
+            DOMElements.styleSelectionContainer.appendChild(button);
+        });
+
+        ratios.forEach(ratio => {
+            const button = document.createElement('button');
+            button.className = `px-4 py-1.5 rounded-md text-sm font-semibold transition-colors w-20 ${state.selectedRatio === ratio ? 'bg-yellow-400 text-black' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`;
+            button.textContent = ratio;
+            button.onclick = () => {
+                state.selectedRatio = ratio;
+                Array.from(DOMElements.ratioSelectionContainer.children).forEach(child => {
+                     child.className = `px-4 py-1.5 rounded-md text-sm font-semibold transition-colors w-20 ${state.selectedRatio === child.textContent ? 'bg-yellow-400 text-black' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`;
+                });
+            };
+            DOMElements.ratioSelectionContainer.appendChild(button);
+        });
+
+        state.selectedStickers = defaultStickerPack.prompts.map(p => p.id);
+        renderStickerSelection();
+
+        // 事件監聽器
+        DOMElements.uploadArea.addEventListener('click', () => !state.uploadedImage && DOMElements.fileInput.click());
+        DOMElements.fileInput.addEventListener('change', handleImageUpload);
+        DOMElements.changeFileBtn.addEventListener('click', () => DOMElements.fileInput.click());
+        DOMElements.generateBtn.addEventListener('click', handleGenerateClick);
+        DOMElements.startOverBtn.addEventListener('click', handleStartOver);
+        DOMElements.downloadZipBtn.addEventListener('click', handleDownloadAllAsZip);
+        DOMElements.dismissErrorBtn.addEventListener('click', () => { state.error = null; render(); });
+        DOMElements.openCameraBtnPlaceholder.addEventListener('click', (e) => { e.stopPropagation(); openCamera(); });
+        DOMElements.openCameraBtnControls.addEventListener('click', openCamera);
+        DOMElements.closeCameraBtn.addEventListener('click', closeCamera);
+        DOMElements.captureBtn.addEventListener('click', handleCapture);
+        DOMElements.retakeBtn.addEventListener('click', () => {
+            capturedImage = null;
+            DOMElements.capturedImagePreview.classList.add('hidden');
+            DOMElements.videoElement.classList.remove('hidden');
+            DOMElements.cameraControls.classList.remove('hidden');
+            DOMElements.captureConfirmControls.classList.add('hidden');
+        });
+        DOMElements.confirmCaptureBtn.addEventListener('click', () => {
+            if (capturedImage) {
+                handleCaptureConfirm(capturedImage);
+                closeCamera();
+            }
+        });
+        
+        DOMElements.addTextCheck.addEventListener('change', (e) => state.addText = e.target.checked);
+        DOMElements.isDynamicCheck.addEventListener('change', (e) => state.isDynamic = e.target.checked);
+        DOMElements.autoRemoveBgCheck.addEventListener('change', (e) => state.autoRemoveBackground = e.target.checked);
+        DOMElements.generateIdeasBtn.addEventListener('click', handleGenerateIdeas);
+        DOMElements.getInspirationBtn.addEventListener('click', handleGetInspirationFromImage);
+        DOMElements.backToDefaultBtn.addEventListener('click', () => {
+            state.customStickerPack = [];
+            state.selectedStickers = defaultStickerPack.prompts.map(p => p.id);
+            renderStickerSelection();
+        });
+
+
+        DOMElements.stickerSelectionContainer.addEventListener('click', (e) => {
+            const input = e.target.closest('label')?.querySelector('input');
+            if (input) {
+                const stickerId = input.dataset.stickerId;
+                if (state.selectedStickers.includes(stickerId)) {
+                    state.selectedStickers = state.selectedStickers.filter(id => id !== stickerId);
+                } else {
+                    state.selectedStickers.push(stickerId);
+                }
+                renderStickerSelection();
+            }
+        });
+
+        DOMElements.resultsGrid.addEventListener('click', e => {
+            const regenerateBtn = e.target.closest('[data-regenerate-index]');
+            if (regenerateBtn) {
+                regenerateImageAtIndex(parseInt(regenerateBtn.dataset.regenerateIndex));
+            }
+
+            const downloadBtn = e.target.closest('[data-download-url]');
+            if (downloadBtn) {
+                const { downloadUrl, downloadEmotion, downloadProcessed } = downloadBtn.dataset;
+                handleDownloadRequest(downloadUrl, downloadEmotion, downloadProcessed === 'true');
+            }
+        });
+
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+</script>
+
+</body>
+</html>
